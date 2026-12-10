@@ -119,7 +119,12 @@ local function primary_label(handler, opts, status)
         "DiagnosticWarn"
     end
     return "Disabled", "Comment"
-  elseif status.installation == "missing" then
+  elseif
+    status.installation == "missing"
+    and not (status.category == "lsp" and status.runtime:find("^running"))
+  then
+    -- A live client proves that the server runs from outside Mason, such as
+    -- from PATH. Idle proves nothing: a function command is never checked.
     return "Not installed", "DiagnosticWarn"
   elseif status.installation == "broken" then
     return "Broken install", "DiagnosticWarn"
@@ -159,6 +164,7 @@ function M.health_status(category, name, meta, filetype, bufnr)
   local opts = { name = name, meta = meta, filetype = filetype, bufnr = bufnr }
   local runtime, runtime_text, runtime_severity = runtime_status(handler, opts)
   local label, severity = primary_label(handler, opts, {
+    category = category,
     installation = installation,
     enabled = enabled,
     runtime = runtime,

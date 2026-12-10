@@ -215,6 +215,101 @@ describe("hangar.data", function()
     assert.equals("Idle", present)
   end)
 
+  -- Load the LSP client modules outside the per-test isolation, which would
+  -- otherwise drop them and leave Neovim with two client tables.
+  for _, module in ipairs({ "client", "rpc", "log" }) do
+    package.loaded["vim.lsp." .. module] = vim.lsp[module]
+  end
+
+  -- An in-process server: the client runs, but no executable proves anything.
+  local function server()
+    return function(dispatchers)
+      local closing = false
+      return {
+        request = function(method, _, callback)
+          if method == "initialize" then
+            callback(nil, { capabilities = {} })
+          elseif method == "shutdown" then
+            callback(nil, nil)
+          end
+          return true, 1
+        end,
+        notify = function(method)
+          if method == "exit" then
+            closing = true
+            dispatchers.on_exit(0, 15)
+          end
+          return true
+        end,
+        is_closing = function()
+          return closing
+        end,
+        terminate = function()
+          if not closing then
+            closing = true
+            dispatchers.on_exit(0, 15)
+          end
+        end,
+      }
+    end
+  end
+
+  it(
+    "does not warn about a running server whose Mason package is absent",
+    function()
+      mason.package_status = function()
+        return false
+      end
+      -- A file type keeps enable from starting a client in the current buffer.
+      vim.lsp.config("pyright", { cmd = server(), filetypes = { "python" } })
+      vim.lsp.enable("pyright")
+      -- The isolated state directory does not exist; the client log needs it.
+      vim.fn.mkdir(vim.fn.stdpath("log"), "p")
+      local id = vim.lsp.start(
+        { name = "pyright", cmd = server(), root_dir = vim.uv.cwd() },
+        { attach = false }
+      )
+      vim.wait(1000, function()
+        return #vim.lsp.get_clients({ name = "pyright" }) > 0
+      end)
+      local ok, health =
+        pcall(data.health_status, "lsp", "pyright", tools.lsp.pyright)
+      for _, client in ipairs(vim.lsp.get_clients({ name = "pyright" })) do
+        client:stop(true)
+      end
+      vim.wait(1000, function()
+        return #vim.lsp.get_clients({ name = "pyright" }) == 0
+      end)
+      vim.lsp.enable("pyright", false)
+      assert.is_truthy(id)
+      assert.is_true(ok, health)
+      assert.equals("Running 1", health.label)
+      assert.is_false(health.attention)
+      assert.equals("missing", health.installation)
+    end
+  )
+
+  it("warns about an absent server without a live client", function()
+    mason.package_status = function()
+      return false
+    end
+    -- Neither form proves an executable: a function command, and an
+    -- interpreter that resolves while its script does not exist.
+    for _, cmd in ipairs({
+      server(),
+      { vim.v.progpath, "/nonexistent/server.js" },
+    }) do
+      vim.lsp.config("pyright", { cmd = cmd, filetypes = { "python" } })
+      vim.lsp.enable("pyright")
+      local ok, health =
+        pcall(data.health_status, "lsp", "pyright", tools.lsp.pyright)
+      vim.lsp.enable("pyright", false)
+      assert.is_true(ok, health)
+      assert.equals("Not installed", health.label)
+      assert.is_true(health.attention)
+    end
+  end)
+
   it("keeps source diagnostics distinct from a failed linter", function()
     package.loaded.lint = {
       linters_by_ft = { lua = { "luacheck" } },
