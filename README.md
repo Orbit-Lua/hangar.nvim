@@ -2,7 +2,7 @@
 
 Turn language servers, debug adapters, formatters, linters and Tree-sitter parsers on and off from one Neovim view.
 
-[![Validate](https://github.com/Orbit-Lua/hangar.nvim/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/Orbit-Lua/hangar.nvim/actions/workflows/validate.yml?query=branch%3Amain) [![Release](https://img.shields.io/github/v/release/Orbit-Lua/hangar.nvim)](https://github.com/Orbit-Lua/hangar.nvim/releases/latest) [![Neovim](https://img.shields.io/badge/Neovim-0.12%2B-57A143?logo=neovim&logoColor=white)](https://neovim.io/)
+[![Validate](https://github.com/Orbit-Lua/hangar.nvim/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/Orbit-Lua/hangar.nvim/actions/workflows/validate.yml?query=branch%3Amain) [![Release](https://img.shields.io/github/v/release/Orbit-Lua/hangar.nvim)](https://github.com/Orbit-Lua/hangar.nvim/releases/latest) [![Neovim](https://img.shields.io/badge/Neovim-0.12%2B-57A143?logo=neovim&logoColor=white)](https://neovim.io/) [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 
 ## Install
 
@@ -122,3 +122,9 @@ require("conform").setup({
 ```
 
 See the [guide](doc/guide.md) for statuses, persistence and layout.
+
+## License
+
+Copyright (C) 2026 abner.
+
+hangar.nvim is free software under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE](LICENSE).
