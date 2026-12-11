@@ -5,6 +5,8 @@ local dependencies = {
     url = "https://github.com/nvim-lua/plenary.nvim.git",
     commit = "74b06c6c75e4eeb3108ec01852001636d85a932b",
   },
+  -- doc/assets/demo/record.lua reads the nui.nvim and conform.nvim pins, so
+  -- the README demo shows the pair that the tests use.
   {
     name = "nui.nvim",
     url = "https://github.com/MunifTanjim/nui.nvim.git",
@@ -15,6 +17,7 @@ local dependencies = {
     url = "https://github.com/nvim-mini/mini.doc.git",
     commit = "54bb11880f2208a059a8d2564c3f4b586b78e044",
   },
+  -- The README demo recorder reads this pin too.
   {
     name = "conform.nvim",
     url = "https://github.com/stevearc/conform.nvim.git",

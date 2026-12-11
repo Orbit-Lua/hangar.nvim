@@ -1,7 +1,7 @@
 set shell := ["sh", "-cu"]
 set windows-shell := ["cmd.exe", "/d", "/c"]
 
-lua_paths := "lua tests scripts"
+lua_paths := "lua tests scripts doc/assets/demo/record.lua"
 
 # Check formatting, lint, generated help, and run the core and integration specs
 all: fmt-check lint doc-check test-core test-integration
