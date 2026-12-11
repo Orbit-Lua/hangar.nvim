@@ -4,6 +4,8 @@ Turn language servers, debug adapters, formatters, linters and Tree-sitter parse
 
 [![Validate](https://github.com/Orbit-Lua/hangar.nvim/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/Orbit-Lua/hangar.nvim/actions/workflows/validate.yml?query=branch%3Amain) [![Release](https://img.shields.io/github/v/release/Orbit-Lua/hangar.nvim)](https://github.com/Orbit-Lua/hangar.nvim/releases/latest) [![Neovim](https://img.shields.io/badge/Neovim-0.12%2B-57A143?logo=neovim&logoColor=white)](https://neovim.io/) [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 
+![Hangar turns off the Lua language server and the StyLua formatter; after a restart, both stay off](doc/assets/demo.gif)
+
 ## Install
 
 Use Neovim 0.12+ and [nui.nvim](https://github.com/MunifTanjim/nui.nvim). Each category uses its backend when it is installed:
