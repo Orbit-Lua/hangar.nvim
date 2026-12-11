@@ -85,8 +85,10 @@ local function node_line(node, width, column_gap)
 
   local rest = math.max(1, width - line:width())
   if node.kind == "group" then
+    local count = #node.names
+    local label = count == 1 and " tool)" or " tools)"
     line:append(
-      str.trunc(node.filetype .. " (" .. #node.names .. " tools)", rest),
+      str.trunc(node.filetype .. " (" .. count .. label, rest),
       "Title"
     )
   elseif node.kind == "detail" or node.kind == "empty" then

@@ -171,7 +171,8 @@ local function context_line(view, snapshot, width)
 
   local buffer_scope = view.state.scope == "buffer"
   add(buffer_scope and " Buffer" or " All", "Title")
-  add(" · " .. #snapshot.tools .. " tools", "Normal")
+  local count = #snapshot.tools
+  add(" · " .. count .. (count == 1 and " tool" or " tools"), "Normal")
   if buffer_scope then
     local source = view.source
     local filename = source.name == "" and "[No Name]"
