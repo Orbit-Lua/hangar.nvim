@@ -6,7 +6,7 @@
 
 A caller's `ui` table stays the same object. Setup adds only its missing keys. `icons` gets the same treatment. To change the view options later, call `require("hangar").update_ui(values)`. A key that `values` omits takes its default. An open view then rebinds its keys and redraws. The selected category stays selected. If the new options remove it, the first category is selected. `categories` must name at least one known category. You can also change the `ui` table yourself and then fire `User HangarChanged`.
 
-Use before setup raises an error that names `hangar.setup`. A repeated setup replaces the options, drops cached state and failures, and closes the open view. It is rejected while a toggle or an installation runs.
+Use before setup raises an error that names `hangar.setup`. A repeated setup replaces the options, drops cached state and failures, and closes the open view. Setup rejects a repeat while a toggle or an installation runs.
 
 `adapters.linter.logs(name)` returns run errors for a linter. Each entry has `level`, `message` and optional `tags.kind`. Setup rejects the removed `adapters.dap` and `adapters.activation` options with an error.
 
@@ -30,7 +30,7 @@ An LSP client that a plugin starts outside `vim.lsp.config` needs a registry ent
 
 Setup installs the integrations of `integrations`. Each one defaults to `true`. Set one to `false` to leave its backend alone. With the DAP or Tree-sitter integration off, that category refuses toggles. With the LSP integration off, a toggle calls `vim.lsp.enable` and changes only the running session.
 
-- **LSP**: setup wraps `vim.lsp.enable`. An enable of a disabled server is recorded and skipped. Re-enabling the server replays that enable. hangar never enables a server that your configuration did not enable. An `LspAttach` handler stops clients of disabled servers, also clients that a plugin starts. To stop a client, hangar asks its server to shut down. After 1 s, hangar ends the server process. A number or `true` in the client's `exit_timeout` replaces that time.
+- **LSP**: setup wraps `vim.lsp.enable`. hangar records and skips an enable of a disabled server. When you enable the server again, hangar replays that enable. hangar never enables a server that your configuration did not enable. An `LspAttach` handler stops clients of disabled servers, also clients that a plugin starts. To stop a client, hangar asks its server to shut down. After 1 s, hangar ends the server process. A number or `true` in the client's `exit_timeout` replaces that time.
 - **DAP**: a `dap.listeners.on_config` listener aborts a session of a disabled adapter type and reports it.
 - **conform** and **lint**: each table that `conform.setup` or your configuration assigns becomes the activation. hangar filters it in place before conform formats and before nvim-lint runs. hangar also drops disabled linters from the names that a caller passes to `try_lint`.
 - **Tree-sitter**: a `FileType` handler stops Tree-sitter in buffers of a disabled language. Re-enabling restarts it only in the buffers that hangar stopped. The parser files stay installed.
@@ -47,7 +47,7 @@ hangar needs the initial runtime names by filetype. It takes them from the first
 
 A captured list also takes names that the backend list gains later. A repeated setup keeps the list, so a tool that you disabled before can be enabled again.
 
-With the integration on, hangar keeps the backend lists in line with saved state. With the integration off, hangar changes only the backend lists at runtime. To keep enablement and order after a restart, wrap the lists in `filter`. It returns a copy without disabled tools and in saved order. Unregistered names stay after the registered ones. Call it after setup. A list that `filter` produced is not filtered a second time.
+With the integration on, hangar keeps the backend lists in line with saved state. With the integration off, hangar changes only the backend lists at runtime. To keep enablement and order after a restart, wrap the lists in `filter`. It returns a copy without disabled tools and in saved order. Unregistered names stay after the registered ones. Call it after setup. `filter` does not filter a list that it produced.
 
 Without a saved order, the initial order is the priority. A tool that you enable again returns to its position.
 
@@ -122,13 +122,13 @@ Parser activity includes parsed injected languages, such as LuaDoc in Lua. Each 
 
 ## Priority and persistence
 
-Use `[` / `]` on a formatter or linter in buffer scope or in an expanded filetype group. Priority applies per filetype. Enablement is global to the tool. Saved order includes disabled tools. It is restored when they are enabled again. Reordering preserves unrelated runtime entries.
+Use `[` / `]` on a formatter or linter in buffer scope or in an expanded filetype group. Priority applies per filetype. Enablement is global to the tool. Saved order includes disabled tools. hangar restores it when you enable them again. Reordering preserves unrelated runtime entries.
 
 The registry uses logical IDs. At runtime, adapters translate them to backend aliases through `runtime_name`, for example `yaml` to conform's `yamlfmt`.
 
-State is stored in the file that `state_path` returns. Only this file is read. Missing or malformed state falls back to defaults. Valid values merge with the current definitions. Saved enablement stays for a tool that the view does not list now, because discovery depends on the loaded backends. The view lists only current tools. Stale or duplicate order entries are left out.
+hangar stores the state in the file that `state_path` returns. It reads only this file. Missing or malformed state falls back to defaults. Valid values merge with the current definitions. Saved enablement stays for a tool that the view does not list now, because discovery depends on the loaded backends. The view lists only current tools. hangar leaves out stale or duplicate order entries.
 
-A write takes an exclusive lock and reads the disk state again. Then it merges the selected change and replaces the file atomically. Unrelated changes from another instance stay. If the replacement is refused, the old disk state stays and the requested runtime change does not apply. If the lock is busy, try again after its writer finishes. Locks record a PID and ownership token. Recovery requires a confirmed dead process. Live locks are never stolen because of age. Malformed locks and abandoned recovery guards require operator inspection. Confirm that no writer owns the state before removing them. A cleanup failure reports saved intent separately from unchanged runtime. A write from another instance does not refresh a view that is already open.
+A write takes an exclusive lock and reads the disk state again. Then it merges the selected change and replaces the file atomically. Unrelated changes from another instance stay. If the replacement is refused, the old disk state stays and the requested runtime change does not apply. If the lock is busy, try again after its writer finishes. Locks record a PID and ownership token. Recovery requires a confirmed dead process. hangar never takes a live lock because of its age. Malformed locks and abandoned recovery guards require operator inspection. Confirm that no writer owns the state before removing them. A cleanup failure reports saved intent separately from unchanged runtime. A write from another instance does not refresh a view that is already open.
 
 ## Session lifetime
 

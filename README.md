@@ -32,7 +32,7 @@ With [lazy.nvim](https://github.com/folke/lazy.nvim):
 }
 ```
 
-Load hangar at startup. It must be set up before your LSP, conform, nvim-lint and nvim-dap configuration runs.
+Load hangar at startup. Set it up before your LSP, conform, nvim-lint and nvim-dap configuration runs.
 
 ## Usage
 

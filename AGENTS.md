@@ -63,8 +63,7 @@ Preserve the setup options, mappings and persisted state unless the task changes
 - Reject skipped tests and uncaught editor errors through executed results.
 - Pin each test and help dependency to a commit that exists on its remote.
 - Pin telemetry.lua, the test reporter, to the commit of its release tag.
-- Run `just deps` to clone the test dependencies into `.deps/` at their pinned commits.
-- Run `just all` before you finish. It checks the generated help and runs the core and integration specs.
+- Run `just all` before you finish.
 - End the report with `Tests added`, `Tests updated` or `No tests added`, and its protected contract.
 
 ## CI
@@ -74,20 +73,34 @@ Preserve the setup options, mappings and persisted state unless the task changes
 - Apply the test rules to CI checks too.
 - Run the repo's entry points against real inputs or isolated fixtures.
 - Reject duplicate checks, source-text assertions, copied inventories and checks that only prove that a command or file exists.
-- Name each workflow, job and step by its target and its action.
+- Name CI files in kebab-case by purpose, such as `deploy-production.yml`.
+- Keep reserved host filenames, including `.gitlab-ci.yml`.
+- Name workflows in Title Case, such as `Deploy Production`.
+- Keep the repository name out of workflow names.
+- Name the workflow that validates the whole repository by its action alone, such as `Validate`.
+- Name job IDs in snake_case, such as `build_image`.
+- Start each GitHub step name with a verb, such as `Install Dependencies` or `Run Tests`.
+- Preserve proper nouns and code identifiers when applying case.
+- Prefer a specific purpose, such as `deploy-production.yml`, over a vague name, such as `production.yml`.
+- Omit redundant host or artifact words, as in `github-action-build.yml` and `build-workflow.yml`.
+- Name each workflow, job and step by its target and action.
+- Keep job display names unique within the repository.
+- Update dispatch references, dependencies, release gates, required check contexts and badges together when renaming CI artifacts.
 - Propagate command failures.
 - Count a missing prerequisite or skipped required coverage as a failure.
-- Run the checks in branch pipelines only. A tag pipeline builds, smoke-tests and publishes the package, and then creates the release.
+- Run the checks in branch and pull request pipelines, never in tag pipelines. A tag pipeline builds and smoke-tests any package, publishes it, and then creates the release.
 - Start each release job with a check that the tagged commit is on the default branch.
 - Match release jobs to the tag format of the version, such as `v[0-9]+.[0-9]+.[0-9]+`.
 - Protect the release tags. Only protected refs can read the release credentials.
 - A tag pipeline uses the CI config of the tagged commit. Merge a CI change to the default branch before you tag.
 - Run the checks in a workflow on `pull_request` and on `push` to branches.
+- In a workflow with a `paths` filter, include each local action and each reusable workflow that the workflow uses. A change to one of them then starts the workflow.
 - Run the release in a separate workflow on `push` of tags that match `v[0-9]+.[0-9]+.[0-9]+`. GitHub tag filters are globs, such as `v[0-9]+.[0-9]+.[0-9]+-*`.
 - Check out release jobs with `fetch-depth: 0`, so that the ancestry check sees the default branch.
 - Keep release secrets in an environment that allows only the release tags. Protect the tags with a tag ruleset.
 - After you change these rules, audit the repo against them.
 - Validate changes locally. Then verify the required CI on the pushed commit.
+- Set a time limit for each job, such as `timeout-minutes` or `timeout`.
 - Report each uncovered contract and each unavailable check.
 
 ## Docs
@@ -109,8 +122,8 @@ Preserve the setup options, mappings and persisted state unless the task changes
      1. Keep its sentence boundaries and one term for each concept.
      2. Keep commands, paths and code unchanged.
      3. Use the natural word order of the target language.
-- Follow `.stylua.toml` and `.editorconfig`.
 - Explain non-obvious behavior in comments.
 - Document the public interface in annotation blocks with a `@tag`. Run `just doc` after you change one.
 - Read [architecture](doc/architecture.md) before you change module boundaries or the setup options.
 - Read the [guide](doc/guide.md) before you change user-visible behavior, persistence or layout.
+- Read the [recorder guide](doc/assets/demo/README.md) before you change the recorder, its tape or its fixture.
