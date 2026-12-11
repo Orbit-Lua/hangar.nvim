@@ -81,10 +81,22 @@ local function wrapper(name, enable)
   end
 end
 
+---Stop a client, and end its server process if it does not exit in time.
+---Neovim never forces a stop by default, and a server can ignore `exit`; its
+---client then stays attached. A number or `true` in the client's
+---`exit_timeout` replaces the default of 1000 ms.
+---@param client vim.lsp.Client
+function M.stop(client)
+  local timeout = client.exit_timeout
+  local force = (type(timeout) == "number" or timeout == true) and timeout
+    or 1000
+  client:stop(force)
+end
+
 ---@param name string
 local function stop_clients(name)
   for _, client in ipairs(vim.lsp.get_clients({ name = name })) do
-    client:stop()
+    M.stop(client)
   end
 end
 
@@ -137,7 +149,7 @@ function M.setup()
       local client = vim.lsp.get_client_by_id(args.data.client_id)
       if client and gated(client.name) then
         vim.schedule(function()
-          client:stop()
+          M.stop(client)
         end)
       end
     end,

@@ -30,7 +30,7 @@ An LSP client that a plugin starts outside `vim.lsp.config` needs a registry ent
 
 Setup installs the integrations of `integrations`. Each one defaults to `true`. Set one to `false` to leave its backend alone. With the DAP or Tree-sitter integration off, that category refuses toggles. With the LSP integration off, a toggle calls `vim.lsp.enable` and changes only the running session.
 
-- **LSP**: setup wraps `vim.lsp.enable`. An enable of a disabled server is recorded and skipped. Re-enabling the server replays that enable. hangar never enables a server that your configuration did not enable. An `LspAttach` handler stops clients of disabled servers, also clients that a plugin starts.
+- **LSP**: setup wraps `vim.lsp.enable`. An enable of a disabled server is recorded and skipped. Re-enabling the server replays that enable. hangar never enables a server that your configuration did not enable. An `LspAttach` handler stops clients of disabled servers, also clients that a plugin starts. To stop a client, hangar asks its server to shut down. After 1 s, hangar ends the server process. A number or `true` in the client's `exit_timeout` replaces that time.
 - **DAP**: a `dap.listeners.on_config` listener aborts a session of a disabled adapter type and reports it.
 - **conform** and **lint**: each table that `conform.setup` or your configuration assigns becomes the activation. hangar filters it in place before conform formats and before nvim-lint runs. hangar also drops disabled linters from the names that a caller passes to `try_lint`.
 - **Tree-sitter**: a `FileType` handler stops Tree-sitter in buffers of a disabled language. Re-enabling restarts it only in the buffers that hangar stopped. The parser files stay installed.

@@ -8,11 +8,14 @@ local function integration()
     or nil
 end
 
----Stop the clients of a server by its runtime name.
+---Stop the clients of a server by its runtime name. The stop helper has no
+---effect on the backend before the integration's setup, so it serves also
+---with `integrations.lsp = false`.
 ---@param name string
 local function stop_clients(name)
+  local stop = require("hangar.integrations.lsp").stop
   for _, client in ipairs(vim.lsp.get_clients({ name = name })) do
-    client:stop()
+    stop(client)
   end
 end
 
@@ -44,10 +47,7 @@ function M.apply_runtime(opts)
     end
     stop_clients(name)
   end
-  vim.notify(
-    name .. " stopped (takes full effect next session)",
-    vim.log.levels.INFO
-  )
+  vim.notify(name .. " stopped", vim.log.levels.INFO)
 end
 
 ---Enable an installed server again, so open buffers attach without a reopen.

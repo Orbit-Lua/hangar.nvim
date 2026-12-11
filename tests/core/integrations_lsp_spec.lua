@@ -42,6 +42,34 @@ describe("hangar LSP integration", function()
     end
   end
 
+  ---An in-process server that answers shutdown and then ignores `exit`, as
+  ---some servers do. Only a forced stop ends it.
+  local function stubborn_server()
+    return function(dispatchers)
+      local closing = false
+      return {
+        request = function(method, _, callback)
+          if method == "initialize" then
+            callback(nil, { capabilities = {} })
+          elseif method == "shutdown" then
+            callback(nil, nil)
+          end
+          return true, 1
+        end,
+        notify = function()
+          return true
+        end,
+        is_closing = function()
+          return closing
+        end,
+        terminate = function()
+          closing = true
+          dispatchers.on_exit(0, 15)
+        end,
+      }
+    end
+  end
+
   ---@param saved table<string, boolean> saved LSP enablement
   ---@param opts? Hangar.Options
   local function configure(saved, opts)
@@ -116,6 +144,41 @@ describe("hangar LSP integration", function()
       assert.is_true(vim.lsp.is_enabled("aliased_ls"))
       vim.lsp.enable("gated_ls")
       assert.is_true(vim.lsp.is_enabled("gated_ls"))
+    end
+  )
+
+  ---Enable a server that ignores `exit`, attach it, then disable it.
+  local function disable_stubborn()
+    vim.lsp.config(
+      "stubborn_ls",
+      { cmd = stubborn_server(), filetypes = { "hangartest" } }
+    )
+    vim.lsp.enable("stubborn_ls")
+    local buffer = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(buffer, test.temp_dir("lsp-stop") .. "/a.test")
+    vim.bo[buffer].filetype = "hangartest"
+    assert.is_true(vim.wait(2000, function()
+      return #vim.lsp.get_clients({ bufnr = buffer, name = "stubborn_ls" }) == 1
+    end))
+
+    assert.same({ true }, toggle("stubborn_ls"))
+    local stopped = vim.wait(3000, function()
+      return #vim.lsp.get_clients({ name = "stubborn_ls" }) == 0
+    end)
+    vim.lsp.enable("stubborn_ls", false)
+    assert.is_true(stopped, "the client of a disabled server still runs")
+  end
+
+  it("stops a disabled server that ignores exit", function()
+    configure({})
+    disable_stubborn()
+  end)
+
+  it(
+    "stops a disabled server that ignores exit without the integration",
+    function()
+      configure({}, { integrations = { lsp = false } })
+      disable_stubborn()
     end
   )
 
