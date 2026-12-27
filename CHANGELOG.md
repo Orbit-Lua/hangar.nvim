@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-27
+
 ### Fixed
 
 - A disabled linter no longer leaves its diagnostics in the buffers. hangar also clears the result of a run that ends after the disable.
