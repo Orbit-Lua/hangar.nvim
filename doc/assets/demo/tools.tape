@@ -1,5 +1,5 @@
 # The tools GIF: Hangar turns off a linter and a Tree-sitter parser. After a
-# restart, the buffer has no warning and no colors. Run it through record.lua, which
+# restart, the buffer has no warning, and its colors come from the syntax file. Run it through record.lua, which
 # supplies the output and the session that the hidden line enters.
 # Each Wait+Screen names text that only its beat shows. A beat that fails ends
 # the tape with an error, and the recorder publishes nothing.

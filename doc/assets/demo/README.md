@@ -6,7 +6,7 @@ A session cannot read your Neovim configuration, your data or your home director
 | Asset | Tape | Story |
 | --- | --- | --- |
 | `doc/assets/demo.gif` | [demo.tape](demo.tape) | Hangar turns off the Lua language server and the StyLua formatter. After a restart of Neovim, both stay off. |
-| `doc/assets/tools.gif` | [tools.tape](tools.tape) | Hangar turns off the Luacheck linter and the Lua parser. After a restart, the buffer has no warning and no colors. |
+| `doc/assets/tools.gif` | [tools.tape](tools.tape) | Hangar turns off the Luacheck linter and the Lua parser. After a restart, the buffer has no warning, and its colors come from the syntax file. |
 | `doc/assets/install.gif` | [install.tape](install.tape) | StyLua is missing. Hangar installs it with Mason, and conform.nvim formats the buffer with it. |
 
 ## Record

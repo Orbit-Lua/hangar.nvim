@@ -75,13 +75,13 @@ Sleep 1500ms
 Type "4"
 Wait+Screen /stylua\s+Off\s+Disabled/
 Sleep 3s
+
+Hide
 Type "q"
 Sleep 400ms
 Type ":q"
 Enter
 Wait
-
-Hide
 Type "exit"
 Enter
 Sleep 500ms
