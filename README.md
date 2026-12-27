@@ -42,6 +42,10 @@ Call `require("hangar").setup()` once, then `require("hangar").open()`. hangar r
 
 The view lists the tools that your configuration registers. Space turns the selected tool on or off. The change applies at once and persists in `stdpath("data")/hangar.json`. At the next start, hangar applies the saved state before the tools run.
 
+![Hangar installs the missing StyLua with Mason, and conform.nvim then formats the buffer](doc/assets/install.gif)
+
+![Hangar turns off the Luacheck linter and the Lua parser; after a restart, the buffer has no warning, and its colors come from the syntax file](doc/assets/tools.gif)
+
 | Key | Action |
 | --- | --- |
 | `1`–`6`, Tab / Shift-Tab | Select a category |
