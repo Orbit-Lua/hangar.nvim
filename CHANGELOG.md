@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Space enables a tool that is available from `PATH` without an installation of its Mason package. The `manual` policy no longer refuses such a tool.
+- A debug adapter that is a function shows `Available from PATH` when an executable of its Mason package is on `PATH`, such as `netcoredbg` for `coreclr`.
+
 ## [0.6.0] - 2026-12-27
 
 ### Added

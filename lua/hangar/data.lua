@@ -52,7 +52,7 @@ end
 ---@param opts Hangar.StatusOpts
 ---@return string installation
 ---@return string? install_error
-local function installation_status(category, opts)
+function M.installation_status(category, opts)
   local name, meta = opts.name, opts.meta
   local managed = meta.mason or category == "package"
   local installed, install_error, broken
@@ -174,7 +174,7 @@ function M.health_status(category, name, meta, filetype, bufnr)
     or meta.source
     or "External"
   local opts = { name = name, meta = meta, filetype = filetype, bufnr = bufnr }
-  local installation, install_error = installation_status(category, opts)
+  local installation, install_error = M.installation_status(category, opts)
   local runtime, runtime_text, runtime_severity = runtime_status(handler, opts)
   local label, severity = primary_label(handler, opts, {
     category = category,

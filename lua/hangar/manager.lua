@@ -231,7 +231,13 @@ function M.toggle(selection, on_complete)
     return save_and_apply(category, name, handler, meta, operation)
   end
 
-  if operation.enabled and meta.mason then
+  -- A tool from PATH runs without its Mason package.
+  if
+    operation.enabled
+    and meta.mason
+    and data.installation_status(category, { name = name, meta = meta })
+      ~= "path"
+  then
     return with_package(meta.mason, operation.finish, apply_toggle)
   end
   return apply_toggle()

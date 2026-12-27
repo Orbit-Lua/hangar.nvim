@@ -90,6 +90,18 @@ local function is_broken(pkg)
     and not receipt:is_present()
 end
 
+---The executables that a package installs, by the `bin` field of its spec.
+---@param pkg_name string
+---@return string[]
+function M.executables(pkg_name)
+  local pkg = M.get_package(pkg_name)
+  local bin = pkg and type(pkg.spec) == "table" and pkg.spec.bin
+  local names = type(bin) == "table" and vim.tbl_keys(bin) or {}
+  table.sort(names)
+
+  return names
+end
+
 ---@param pkg_name string
 ---@return boolean? installed, string? err, boolean? broken
 function M.package_status(pkg_name)

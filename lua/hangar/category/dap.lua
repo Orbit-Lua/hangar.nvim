@@ -3,6 +3,8 @@ local M = {
 }
 
 local config = require("hangar.config")
+local health = require("hangar.health")
+local mason = require("hangar.mason")
 
 ---Report why a toggle cannot apply, before any state is saved.
 ---@return string?
@@ -41,14 +43,17 @@ local function count_configurations(dap, name)
 end
 
 ---The program of a table adapter. A function adapter builds its command at
----session start, so it names none here.
+---session start, and a call can prompt or start a build. For it, take the
+---executable on `PATH` that its registered Mason package would install.
 ---@param opts Hangar.StatusOpts
 ---@return string?
 function M.command(opts)
   local ok, dap = pcall(require, "dap")
   local adapters = ok and type(dap) == "table" and dap.adapters
   local adapter = type(adapters) == "table" and adapters[opts.name]
-  if type(adapter) ~= "table" then
+  if type(adapter) == "function" and opts.meta.mason then
+    return vim.iter(mason.executables(opts.meta.mason)):find(health.on_path)
+  elseif type(adapter) ~= "table" then
     return nil
   end
 

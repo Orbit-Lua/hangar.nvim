@@ -77,9 +77,9 @@ Setup and `update_ui()` reject conflicting mappings before they replace accepted
 
 `i` installs a Mason package or parser without enabling a disabled runtime tool. After an install, an enabled LSP server attaches to open buffers. Dependency packages support installation only.
 
-Space toggles an LSP, DAP, formatter, linter or parser. Installed and externally managed tools update saved intent and runtime immediately. With `ui.missing_package_policy = "auto"`, a missing Mason package installs first. The tool is enabled only after success. This applies also to a tool that is available from `PATH`. Concurrent requests share one installation. A newer toggle supersedes pending intent. Older completion cannot restore superseded enablement. A failure keeps the enablement.
+Space toggles an LSP, DAP, formatter, linter or parser. Installed and externally managed tools update saved intent and runtime immediately. With `ui.missing_package_policy = "auto"`, a missing Mason package installs first. The tool is enabled only after success. A tool that is available from `PATH` is enabled at once, without an installation, under each policy. `i` still installs its Mason package. Concurrent requests share one installation. A newer toggle supersedes pending intent. Older completion cannot restore superseded enablement. A failure keeps the enablement.
 
-With `ui.missing_package_policy = "manual"`, a missing package is not installed and the tool stays disabled. An unknown package or an unavailable Mason registry reports a failure. Tools outside Mason need setup outside Mason. Leave out the `mason` field of such a tool, or set `source = "external"`.
+With `ui.missing_package_policy = "manual"`, a missing package is not installed, and its tool stays disabled unless it is available from `PATH`. An unknown package or an unavailable Mason registry reports a failure. Tools outside Mason need setup outside Mason. Leave out the `mason` field of such a tool, or set `source = "external"`.
 
 Operations persist intent before runtime changes. A backend failure stays in details until a successful operation clears it. Installations continue after the view closes. Their callbacks cannot redraw a closed session or a replacement session.
 
@@ -104,7 +104,8 @@ Operations persist intent before runtime changes. A backend failure stays in det
 
 Some commands prove nothing, so their tool can show `Not installed` although it works:
 
-- A function as the `cmd` of an LSP server or as a DAP adapter. hangar does not call it.
+- A function as the `cmd` of an LSP server. hangar does not call it.
+- A function as a DAP adapter, when no executable of its Mason package is on `PATH`. hangar does not call it, and reads the executable names from the Mason registry.
 - An interpreter or a launcher, such as `node`, `python` or `dotnet`. Its script can be absent.
 - A path to an executable outside `PATH`.
 
