@@ -1,6 +1,7 @@
 describe("hangar LSP integration", function()
   local test = require("tests.helpers")
   local manager
+  local messages
   -- Load the LSP client modules outside the per-test isolation, which would
   -- otherwise drop them and leave Neovim with two client tables.
   for _, name in ipairs({
@@ -100,9 +101,12 @@ describe("hangar LSP integration", function()
   end
 
   before_each(function()
-    vim.notify = function() end
+    messages = {}
+    vim.notify = function(message)
+      table.insert(messages, message)
+    end
     for _, name in ipairs({ "gated_ls", "open_ls", "aliased_ls" }) do
-      vim.lsp.config(name, { cmd = server(), filetypes = { "lua" } })
+      vim.lsp.config(name, { cmd = server(), filetypes = { "hangartest" } })
     end
   end)
 
@@ -181,6 +185,96 @@ describe("hangar LSP integration", function()
       disable_stubborn()
     end
   )
+
+  ---Open a listed buffer that the `gated_ls` configuration matches.
+  local function open_matching_buffer()
+    local buffer = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(buffer, test.temp_dir("lsp-message") .. "/a.test")
+    vim.bo[buffer].filetype = "hangartest"
+  end
+
+  ---@param name string
+  ---@return boolean
+  local function has_client(name)
+    for _, client in ipairs(vim.lsp.get_clients({ name = name })) do
+      -- A client that an earlier test stopped can stay in the list.
+      if not client:is_stopped() then
+        return true
+      end
+    end
+    return false
+  end
+
+  for _, case in ipairs({
+    {
+      situation = "a client attaches to an open buffer",
+      name = "gated_ls",
+      consumer = true,
+      open = true,
+      attached = true,
+      message = "gated_ls enabled and attached",
+    },
+    {
+      -- Without the integration, the server runs although its saved state is
+      -- off, so the toggle causes no new LspAttach.
+      situation = "a client was attached before the toggle",
+      name = "gated_ls",
+      consumer = true,
+      open = true,
+      attached = true,
+      options = { integrations = { lsp = false } },
+      message = "gated_ls enabled and attached",
+    },
+    {
+      situation = "no open buffer matches",
+      name = "gated_ls",
+      consumer = true,
+      attached = false,
+      message = "gated_ls enabled — not attached to an open buffer yet",
+    },
+    {
+      situation = "the configuration never enabled the server",
+      name = "gated_ls",
+      open = true,
+      attached = false,
+      message = "gated_ls enabled in Hangar — your configuration has not enabled it",
+    },
+    {
+      situation = "a plugin starts the client",
+      name = "plugin_ls",
+      open = true,
+      attached = false,
+      message = "plugin_ls enabled — fixture_plugin starts its client",
+    },
+  }) do
+    it("reports a true enable message when " .. case.situation, function()
+      configure({ [case.name] = false }, case.options)
+      if case.consumer then
+        vim.lsp.enable(case.name)
+      end
+      if case.open then
+        open_matching_buffer()
+      end
+
+      assert.same({ true }, toggle(case.name))
+      vim.wait(3000, function()
+        return #messages > 0
+      end)
+      assert.same({ case.message }, messages)
+      assert.equals(case.attached, has_client(case.name))
+    end)
+  end
+
+  it("drops a pending enable message when the server is disabled", function()
+    configure({ gated_ls = false })
+    vim.lsp.enable("gated_ls")
+    assert.same({ true }, toggle("gated_ls"))
+    assert.same({ true }, toggle("gated_ls"))
+    vim.wait(1500, function()
+      return #messages > 1
+    end)
+    assert.same({ "gated_ls stopped" }, messages)
+  end)
 
   it("attaches an installed server to an open buffer", function()
     configure({})
