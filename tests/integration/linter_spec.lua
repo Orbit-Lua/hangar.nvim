@@ -4,6 +4,7 @@ describe("the diagnostics of a disabled linter", function()
   local lint, release, parsed, lsp, buffers
 
   -- A linter that is this Neovim with a script. It waits for the release file.
+  -- It writes through io.stdout, because `print` goes to stderr in Neovim 0.12.0.
   ---@param name string namespace of its diagnostics
   ---@param script string
   local function linter(name, script)
@@ -27,7 +28,7 @@ describe("the diagnostics of a disabled linter", function()
     local script = root .. "/linter.lua"
     test.write_file(
       script,
-      ("vim.wait(20000, function() return vim.uv.fs_stat(%q) ~= nil end, 10)\nprint('done')"):format(
+      ("vim.wait(20000, function() return vim.uv.fs_stat(%q) ~= nil end, 10)\nio.stdout:write('done')"):format(
         release
       )
     )
