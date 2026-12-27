@@ -31,6 +31,8 @@ end
 local tracked = root .. "/doc/hangar.txt"
 local directory = check and (vim.fn.tempname() .. "/doc") or (root .. "/doc")
 vim.fn.mkdir(directory, "p")
+-- Neovim 0.12.0 finds no help file below a Windows short name (`RUNNER~1`).
+directory = vim.fs.normalize(assert(vim.uv.fs_realpath(directory)))
 local output = directory .. "/hangar.txt"
 doc.generate({
   root .. "/lua/hangar/init.lua",
