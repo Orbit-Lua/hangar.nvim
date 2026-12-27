@@ -23,8 +23,7 @@ Preserve the setup options, mappings and persisted state unless the task changes
   2. Push the commit to the default branch.
   3. Wait until the branch pipeline of that commit passes.
   4. Tag that commit with an annotated tag: `git tag -a v1.2.3 -m "Release v1.2.3" <commit>`. Tag a release candidate as `v1.2.3-rc.1`.
-  5. Push the tag alone: `git push origin v1.2.3`.
-  6. Create the GitHub release from the tag. No tag pipeline exists yet.
+  5. Push the tag alone: `git push origin v1.2.3`. The tag pipeline creates the GitHub release from the changelog section.
 - Push the commit and the tag in separate pushes. Do not use `git push --follow-tags`. One push starts two overlapping pipelines, and a single runner queues the tag pipeline.
 
 ## Code
@@ -123,6 +122,7 @@ Preserve the setup options, mappings and persisted state unless the task changes
      2. Keep commands, paths and code unchanged.
      3. Use the natural word order of the target language.
 - Explain non-obvious behavior in comments.
+- Record each user-visible change in `CHANGELOG.md`.
 - Document the public interface in annotation blocks with a `@tag`. Run `just doc` after you change one.
 - Read [architecture](doc/architecture.md) before you change module boundaries or the setup options.
 - Read the [guide](doc/guide.md) before you change user-visible behavior, persistence or layout.
