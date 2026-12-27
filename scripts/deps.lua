@@ -31,13 +31,13 @@ local dependencies = {
   {
     name = "nvim-dap",
     url = "https://github.com/mfussenegger/nvim-dap.git",
-    commit = "8aba1e3805438ee6f74207e0b7385ef951bb9945",
+    commit = "e03a0f2b786ccbf3398ed445d9700df8ed1e7627",
   },
-  -- The test reporter's 0.1.1 release.
+  -- The test reporter's 0.2.0 release.
   {
     name = "telemetry.lua",
     url = "https://github.com/Orbit-Lua/telemetry.lua.git",
-    commit = "d6fdcf1d0ceb578c7ffc92099c46df9747bf41d1",
+    commit = "17a6f10bd4e8cad19640371eea78d9cd9643ae9f",
   },
 }
 
