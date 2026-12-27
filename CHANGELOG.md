@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-27
+
 ### Fixed
 
 - Space enables a tool that is available from `PATH` without an installation of its Mason package. The `manual` policy no longer refuses such a tool.
