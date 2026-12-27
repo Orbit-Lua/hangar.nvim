@@ -184,6 +184,28 @@ describe("hangar treesitter integration", function()
     assert.is_false(highlighted(stopped))
   end)
 
+  it("stops a language that another filetype starts explicitly", function()
+    configure()
+    vim.api.nvim_create_autocmd("FileType", {
+      group = CONSUMER,
+      pattern = "hangarprobe",
+      callback = function(args)
+        vim.treesitter.start(args.buf, "lua")
+      end,
+    })
+    local buf = vim.api.nvim_create_buf(true, false)
+    table.insert(buffers, buf)
+    vim.bo[buf].filetype = "hangarprobe"
+    vim.wait(20)
+    assert.is_false(highlighted(buf))
+
+    assert.same({ true }, toggle())
+    assert.is_true(highlighted(buf))
+
+    assert.same({ true }, toggle())
+    assert.is_false(highlighted(buf))
+  end)
+
   it("reports highlighted buffers in the parser snapshot", function()
     configure()
     local function label()

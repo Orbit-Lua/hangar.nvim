@@ -7,8 +7,8 @@ local M = {}
 
 local GROUP = "HangarTreesitter"
 
----Buffers that Hangar stopped, by parser language.
----@type table<string, table<integer, true>>
+---Filetypes of the buffers that Hangar stopped, by parser language.
+---@type table<string, table<integer, string>>
 local stopped = {}
 
 ---@return boolean
@@ -17,31 +17,30 @@ local function active()
   return config.configured() and config.get().integrations.treesitter == true
 end
 
+---The language that highlights a buffer. The consumer can start another one
+---than the language of the filetype.
 ---@param buf integer
 ---@return string?
 local function language(buf)
-  return vim.treesitter.language.get_lang(vim.bo[buf].filetype)
+  local highlighter = vim.treesitter.highlighter.active[buf]
+  if highlighter and vim.api.nvim_buf_is_valid(buf) then
+    return highlighter.tree:lang()
+  end
 end
 
----@param lang string?
+---@param lang string
 ---@return boolean
 local function disabled(lang)
-  return lang ~= nil and not require("hangar.state").is_enabled("parser", lang)
+  return not require("hangar.state").is_enabled("parser", lang)
 end
 
----Stop Tree-sitter in a buffer where it runs, and record the buffer.
+---Stop Tree-sitter in a buffer that it highlights, and record the buffer.
 ---@param buf integer
 ---@param lang string
 local function stop(buf, lang)
-  if
-    not vim.api.nvim_buf_is_valid(buf)
-    or not vim.treesitter.highlighter.active[buf]
-  then
-    return
-  end
   vim.treesitter.stop(buf)
   stopped[lang] = stopped[lang] or {}
-  stopped[lang][buf] = true
+  stopped[lang][buf] = vim.bo[buf].filetype
 end
 
 ---Stop Tree-sitter in the open buffers of a language.
@@ -55,11 +54,11 @@ function M.disable(lang)
 end
 
 ---Restart Tree-sitter in the buffers of a language that Hangar stopped and
----that still use that language.
+---that still have their filetype.
 ---@param lang string
 function M.enable(lang)
-  for buf in pairs(stopped[lang] or {}) do
-    if vim.api.nvim_buf_is_valid(buf) and language(buf) == lang then
+  for buf, filetype in pairs(stopped[lang] or {}) do
+    if vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].filetype == filetype then
       pcall(vim.treesitter.start, buf, lang)
     end
   end
@@ -88,19 +87,10 @@ function M.setup()
     group = vim.api.nvim_create_augroup(GROUP, { clear = true }),
     desc = "Stop Tree-sitter for parsers that Hangar disables",
     callback = function(args)
-      local buf = args.buf
-      local lang = vim.treesitter.language.get_lang(args.match)
-      if not disabled(lang) then
-        return
-      end
       vim.schedule(function()
-        -- The buffer can change its filetype before the stop runs.
-        if
-          vim.api.nvim_buf_is_valid(buf)
-          and language(buf) == lang
-          and disabled(lang)
-        then
-          stop(buf, lang)
+        local lang = language(args.buf)
+        if lang and disabled(lang) then
+          stop(args.buf, lang)
         end
       end)
     end,
