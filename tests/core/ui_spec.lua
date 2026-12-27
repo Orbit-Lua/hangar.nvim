@@ -721,6 +721,7 @@ describe("Hangar Nui sessions", function()
         break
       end
     end
+
     assert.is_not_nil(wrapped, "no details line wraps")
     assert.is_true(#wrapped.padding > 0)
 
@@ -732,6 +733,7 @@ describe("Hangar Nui sessions", function()
     for column = first.col, first.col + width - 1 do
       table.insert(cells, vim.fn.screenstring(first.row + 1, column))
     end
+
     local second = table.concat(cells)
     assert.is_not_nil(second:find("%S"), "the second row is empty")
     assert.equals(wrapped.padding, second:match("^ *"))

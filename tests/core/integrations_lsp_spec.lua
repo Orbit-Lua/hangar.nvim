@@ -202,6 +202,7 @@ describe("hangar LSP integration", function()
         return true
       end
     end
+
     return false
   end
 
@@ -252,6 +253,7 @@ describe("hangar LSP integration", function()
       if case.consumer then
         vim.lsp.enable(case.name)
       end
+
       if case.open then
         open_matching_buffer()
       end

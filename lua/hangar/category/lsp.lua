@@ -42,6 +42,7 @@ local function attached(name)
       return true
     end
   end
+
   return false
 end
 
@@ -67,6 +68,7 @@ local function report_attach(name)
     if done then
       return false
     end
+
     done = true
     pending[name] = nil
     vim.api.nvim_del_autocmd(autocmd)
@@ -74,6 +76,7 @@ local function report_attach(name)
       timer:stop()
       timer:close()
     end
+
     return true
   end
   autocmd = vim.api.nvim_create_autocmd("LspAttach", {
