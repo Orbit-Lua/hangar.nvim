@@ -1,8 +1,10 @@
 set shell := ["sh", "-cu"]
 set windows-shell := ["cmd.exe", "/d", "/c"]
 
-lua_paths := "lua tests scripts doc/assets/demo/record.lua doc/assets/demo/fixture/init.lua"
-format_paths := lua_paths + " .luacheckrc doc/assets/demo/fixture/project"
+lua_paths := "lua tests scripts doc/assets/demo/record.lua doc/assets/demo/fixture/init.lua doc/assets/demo/fixture/tools/init.lua doc/assets/demo/fixture/install/init.lua"
+
+# The project of the install tape stays out, because the tape formats it.
+format_paths := lua_paths + " .luacheckrc doc/assets/demo/fixture/project doc/assets/demo/fixture/tools/project"
 
 # Check formatting, lint, generated help, and run the core and integration specs
 all: fmt-check lint doc-check test-core test-integration

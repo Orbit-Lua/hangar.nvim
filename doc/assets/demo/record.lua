@@ -1,5 +1,5 @@
--- Record the README GIF from a pushed commit, in a disposable session.
--- Usage: nvim -l doc/assets/demo/record.lua [--out DIR] [--rehearse]
+-- Record the README GIFs from a pushed commit, in a disposable session.
+-- Usage: nvim -l doc/assets/demo/record.lua [--out DIR] [--rehearse [--tape NAME]]
 -- See README.md in this directory.
 local uv = vim.uv
 local DEMO = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h")
@@ -10,22 +10,76 @@ local REPO = vim.fs.dirname(vim.fs.dirname(ASSETS))
 local NIXPKGS = "github:NixOS/nixpkgs/9166c1c574e359658c018c4a8a852ded7e553a18"
 local NVIM_VERSION = "NVIM v0.12.6"
 local FONT = { family = "FiraCode Nerd Font", package = "nerd-fonts.fira-code" }
-local TOOLS = { "nvim", "lua-language-server", "stylua" }
--- The dependencies of the session, by their names in scripts/deps.lua.
-local DEPENDENCIES = { "nui.nvim", "conform.nvim" }
 local ACCOUNT = "demo"
 local HOME = "/home/" .. ACCOUNT
 local HOST = "demo"
 local PROJECT = HOME .. "/project"
-local FIXTURE = { ".luarc.json", "greet.lua" }
 local STATE = ".local/share/nvim/hangar.json"
-local COMMANDS = { "nvim greet.lua", "nvim greet.lua" }
-local GIF = {
-  name = "demo.gif",
-  width = 1280,
-  height = 720,
-  seconds = 35,
-  bytes = 2000000,
+local WIDTH, HEIGHT = 1280, 720
+local BYTES = 2000000
+
+---@class Hangar.DemoTape
+---@field name string Tape file name and GIF file name, without the extension.
+---@field fixture string Directory below `fixture/` that holds `init.lua` and `project/`.
+---@field commands string[] Shell commands of the tape, in order.
+---@field seconds number The longest duration of the GIF.
+---@field tools string[] Programs that the session takes from the Nix store.
+---@field plugins string[] Plugins of the session, by their names in scripts/deps.lua or PLUGINS.
+---@field disabled table<string, string[]> The tools that the saved state disables after the tape, by category.
+---@field install? Hangar.DemoInstall The package that the tape installs. The session then has the network of the host.
+---@field parser? string A bundled parser of Neovim that the setup puts where nvim-treesitter installs parsers.
+
+---@class Hangar.DemoInstall
+---@field package string Mason package, and the name of its program.
+---@field registry string SHA-256 of `registry.json` at the release that `init.lua` pins.
+
+---@type Hangar.DemoTape[]
+local TAPES = {
+  {
+    name = "demo",
+    fixture = ".",
+    commands = { "nvim greet.lua", "nvim greet.lua" },
+    seconds = 35,
+    tools = { "nvim", "lua-language-server", "stylua" },
+    plugins = { "nui.nvim", "conform.nvim" },
+    disabled = { lsp = { "lua_ls" }, formatter = { "stylua" } },
+  },
+  {
+    name = "tools",
+    fixture = "tools",
+    commands = { "nvim greet.lua", "nvim greet.lua" },
+    seconds = 30,
+    tools = { "nvim", "luacheck" },
+    plugins = { "nui.nvim", "nvim-lint", "nvim-treesitter" },
+    parser = "lua",
+    disabled = { linter = { "luacheck" }, parser = { "lua" } },
+  },
+  {
+    name = "install",
+    fixture = "install",
+    commands = { "nvim greet.lua" },
+    seconds = 30,
+    tools = { "nvim", "curl", "unzip" },
+    plugins = { "nui.nvim", "conform.nvim", "mason.nvim" },
+    disabled = {},
+    install = {
+      package = "stylua",
+      registry = "ec5eed7052d7ae8aa27bda9e4c2322b9181175a2ffa38974a140c0322963d6ef",
+    },
+  },
+}
+-- The plugins that the tests do not use. The others have a pin in scripts/deps.lua.
+---@type table<string, {url: string, commit: string}>
+local PLUGINS = {
+  ["mason.nvim"] = {
+    url = "https://github.com/mason-org/mason.nvim.git",
+    -- The commit of the release v2.3.1.
+    commit = "2a6940af80375532e5e9e7c1f2fc6319a1b7a69d",
+  },
+  ["nvim-treesitter"] = {
+    url = "https://github.com/nvim-treesitter/nvim-treesitter.git",
+    commit = "610734c5d3e59761d5f79318d120633374537fa5",
+  },
 }
 local ENTER = [[Type 'source "$HANGAR_DEMO_ENTER"']]
 local GIF_FILTER = "fps=15,split[a][b];"
@@ -89,25 +143,60 @@ local function run(argv, gate, opts)
   return vim.trim(stdout), result.code, stderr
 end
 
+---@class Hangar.DemoSession
+---@field path string PATH of the session.
+---@field online boolean True when the session keeps the network of the host.
+
+---The caller's PATH as the session sees it: resolved, and without the hidden
+---home. A tape that installs a program gets only Nix store entries, without
+---that program, so the host cannot supply it.
+---@param tape Hangar.DemoTape
+---@return string
+local function session_path(tape)
+  local entries = {}
+  for _, entry in ipairs(vim.split(vim.env.PATH or "", ":", { plain = true })) do
+    local real = uv.fs_realpath(entry)
+    local usable = real and not vim.startswith(real, "/home/")
+    if usable and tape.install then
+      usable = vim.startswith(real, "/nix/store/")
+        and not uv.fs_stat(vim.fs.joinpath(real, tape.install.package))
+    end
+    if usable and not vim.list_contains(entries, real) then
+      entries[#entries + 1] = real
+    end
+  end
+
+  return table.concat(entries, ":")
+end
+
+---The facts that `record` stored for the session of a work directory.
+---@param root string
+---@return Hangar.DemoSession
+local function session_facts(root)
+  return vim.json.decode(read(vim.fs.joinpath(root, "session.json")))
+end
+
 ---The argv that runs a command inside the session of a work directory.
 ---@param root string
 ---@param argv string[]
 ---@return string[]
 local function session_argv(root, argv)
-  -- The PID namespace ends each language server with the session. The network
-  -- namespace has no interface but loopback.
+  -- The PID namespace ends each language server with the session.
   local enter = {
     "unshare",
     "--map-root-user",
     "--mount",
     "--uts",
-    "--net",
     "--pid",
     "--fork",
     "--kill-child",
     "--mount-proc",
-    "--",
   }
+  if not session_facts(root).online then
+    -- A network namespace has no interface but loopback.
+    enter[#enter + 1] = "--net"
+  end
+  enter[#enter + 1] = "--"
   -- A copy in the work directory: the transcript then names no path of the
   -- maintainer.
   local script = vim.fs.joinpath(root, "record.lua")
@@ -128,27 +217,9 @@ local function session(root, argv, gate)
   return run(session_argv(root, argv), gate)
 end
 
----The caller's PATH as the session sees it: resolved, and without the hidden
----home.
----@return string
-local function session_path()
-  local entries = {}
-  for _, entry in ipairs(vim.split(vim.env.PATH or "", ":", { plain = true })) do
-    local real = uv.fs_realpath(entry)
-    if
-      real
-      and not vim.startswith(real, "/home/")
-      and not vim.list_contains(entries, real)
-    then
-      entries[#entries + 1] = real
-    end
-  end
-
-  return table.concat(entries, ":")
-end
-
 ---Become the session, then run a command in it. This runs in new user, mount,
----UTS, network and PID namespaces: a private /tmp, an empty /home that holds
+---UTS and PID namespaces, and a network namespace unless the session is
+---online: a private /tmp, an empty /home that holds
 ---only the account `demo`, and the host name `demo`. So no command of the
 ---session can read or show the maintainer's home, account or host name. Lua
 ---has no API for these calls; LuaJIT FFI has.
@@ -174,7 +245,7 @@ local function enter(root, argv)
       uv.fs_realpath(vim.fn.exepath("bash")),
       "bash is not on PATH"
     ),
-    PATH = session_path(),
+    PATH = session_facts(root).path,
     TERM = vim.env.TERM or "xterm-256color",
     COLORTERM = "truecolor",
     LANG = "C.UTF-8",
@@ -208,23 +279,25 @@ end
 
 ---Reject a tape that types anything before its hidden line enters the
 ---session. Return the tape's font family.
+---@param name string
 ---@return string
-local function check_tape()
-  local tape = read(vim.fs.joinpath(DEMO, "demo.tape"))
+local function check_tape(name)
+  local file = name .. ".tape"
+  local tape = read(vim.fs.joinpath(DEMO, file))
   local hidden = false
   for line in vim.gsplit(tape, "\n") do
     if line == "Hide" or line == "Show" then
       hidden = line == "Hide"
     elseif vim.startswith(line, "Type") then
       if line ~= ENTER or not hidden then
-        reject("Tape", "demo.tape must enter the session first, hidden")
+        reject("Tape", file .. " must enter the session first, hidden")
       end
 
       return tape:match('\nSet FontFamily "([^"]*)"') or ""
     end
   end
 
-  reject("Tape", "demo.tape never enters the session")
+  reject("Tape", file .. " never enters the session")
   return ""
 end
 
@@ -306,11 +379,12 @@ end
 
 ---The plugin checkouts in the session home.
 ---@param root string
+---@param tape Hangar.DemoTape
 ---@return table<string, string>
-local function checkouts(root)
+local function checkouts(root, tape)
   local pack = vim.fs.joinpath(root, "home", PACK)
   local paths = { ["hangar.nvim"] = pack .. "hangar.nvim" }
-  for _, name in ipairs(DEPENDENCIES) do
+  for _, name in ipairs(tape.plugins) do
     paths[name] = pack .. name
   end
   return paths
@@ -318,9 +392,10 @@ end
 
 ---Reject a plugin checkout with a change.
 ---@param root string
+---@param tape Hangar.DemoTape
 ---@param moment string
-local function require_clean_trees(root, moment)
-  for name, path in pairs(checkouts(root)) do
+local function require_clean_trees(root, tape, moment)
+  for name, path in pairs(checkouts(root, tape)) do
     local status = run({ "git", "-C", path, "status", "--porcelain" }, false)
     if status ~= "" then
       reject(
@@ -331,21 +406,66 @@ local function require_clean_trees(root, moment)
   end
 end
 
----Reject a project that differs from the fixture: another file, a changed
----fixture file, or a saved state before the tape.
----@param root string
----@param fixture string
----@param before boolean
-local function check_project(root, fixture, before)
-  local moment = before and "before" or "after"
-  local home = vim.fs.joinpath(root, "home")
-  local project = vim.fs.joinpath(home, vim.fs.basename(PROJECT))
+---The names in a directory, sorted.
+---@param directory string
+---@return string[]
+local function names_in(directory)
   local names = {}
-  for name in vim.fs.dir(project) do
+  for name in vim.fs.dir(directory) do
     names[#names + 1] = name
   end
   table.sort(names)
-  if not vim.deep_equal(names, FIXTURE) then
+
+  return names
+end
+
+---The program that a tape installed, as a path in the session.
+---@param install Hangar.DemoInstall
+---@return string
+local function installed_program(install)
+  return HOME .. "/.local/share/nvim/mason/bin/" .. install.package
+end
+
+---The expected text of a fixture file after the tape. The installed formatter
+---rewrote the file of the install tape.
+---@param root string
+---@param tape Hangar.DemoTape
+---@param path string
+---@return string
+local function expected_after(root, tape, path)
+  local text = read(path)
+  if not tape.install then
+    return text
+  end
+
+  local copy = vim.fs.joinpath(root, "home", "expected.lua")
+  write(copy, text)
+  session(
+    root,
+    { installed_program(tape.install), HOME .. "/expected.lua" },
+    "Project"
+  )
+  local formatted = read(copy)
+  assert(os.remove(copy))
+  if formatted == text then
+    reject("Project", "the formatter does not change the fixture")
+  end
+
+  return formatted
+end
+
+---Reject a project that differs from the fixture: another file, a changed
+---fixture file, or a saved state before the tape.
+---@param root string
+---@param tape Hangar.DemoTape
+---@param fixture string
+---@param before boolean
+local function check_project(root, tape, fixture, before)
+  local moment = before and "before" or "after"
+  local home = vim.fs.joinpath(root, "home")
+  local project = vim.fs.joinpath(home, vim.fs.basename(PROJECT))
+  local names = names_in(project)
+  if not vim.deep_equal(names, names_in(fixture)) then
     reject(
       "Project",
       ("~/project holds %s %s the tape"):format(
@@ -355,9 +475,11 @@ local function check_project(root, fixture, before)
     )
   end
 
-  for _, name in ipairs(FIXTURE) do
-    local path = vim.fs.joinpath(project, name)
-    if read(path) ~= read(vim.fs.joinpath(fixture, name)) then
+  for _, name in ipairs(names) do
+    local source = vim.fs.joinpath(fixture, name)
+    local expected = before and read(source)
+      or expected_after(root, tape, source)
+    if read(vim.fs.joinpath(project, name)) ~= expected then
       reject(
         "Project",
         ("%s differs from the fixture %s the tape"):format(name, moment)
@@ -370,16 +492,20 @@ local function check_project(root, fixture, before)
   end
 end
 
----Fetch one dependency at the commit that scripts/deps.lua of the clone pins.
+---Fetch one plugin at its pin in PLUGINS or in scripts/deps.lua of the clone.
 ---@param clone string
 ---@param name string
 ---@param path string
-local function fetch_dependency(clone, name, path)
-  -- The demo shows the pair of dependencies that the tests use.
-  local deps = read(vim.fs.joinpath(clone, "scripts", "deps.lua"))
-  local entry = deps:match('name = "' .. vim.pesc(name) .. '",(.-)}')
-  local url = entry and entry:match('url = "([^"]+)"')
-  local commit = entry and entry:match('commit = "(%x+)"')
+local function fetch_plugin(clone, name, path)
+  local pin = PLUGINS[name] or {}
+  local url, commit = pin.url, pin.commit
+  if not commit then
+    -- The demo shows the revisions that the tests use.
+    local deps = read(vim.fs.joinpath(clone, "scripts", "deps.lua"))
+    local entry = deps:match('name = "' .. vim.pesc(name) .. '",(.-)}')
+    url = entry and entry:match('url = "([^"]+)"')
+    commit = entry and entry:match('commit = "(%x+)"')
+  end
   if not url or not commit or #commit ~= 40 then
     reject("Plugins", "scripts/deps.lua pins no full commit of " .. name)
   end
@@ -399,15 +525,69 @@ local function fetch_dependency(clone, name, path)
   end
 end
 
----Create the session home: the three plugins as packages, the fixture
----configuration and the fixture project. Return the fixture project of the
----clone.
+---Put a parser that Neovim bundles, with its queries, where nvim-treesitter
+---installs parsers. The session has no compiler and no network for an
+---installation.
+---@param root string
+---@param parser string
+local function prepare_parser(root, parser)
+  local script = [[
+    local parser = %q
+    local site = vim.fs.joinpath(vim.fn.stdpath("data"), "site")
+    local from = vim.api.nvim_get_runtime_file("parser/" .. parser .. ".so", false)[1]
+    local queries = vim.fs.joinpath(site, "queries", parser)
+    assert(vim.fn.mkdir(vim.fs.joinpath(site, "parser"), "p") == 1)
+    assert(vim.fn.mkdir(queries, "p") == 1)
+    assert(vim.uv.fs_copyfile(from, vim.fs.joinpath(site, "parser", parser .. ".so")))
+    for _, path in ipairs(vim.api.nvim_get_runtime_file("queries/" .. parser .. "/*.scm", true)) do
+      if vim.startswith(path, vim.env.VIMRUNTIME) then
+        assert(vim.uv.fs_copyfile(path, vim.fs.joinpath(queries, vim.fs.basename(path))))
+      end
+    end
+    local installed = require("nvim-treesitter").get_installed("parsers")
+    assert(vim.deep_equal(installed, { parser }), vim.inspect(installed))
+  ]]
+  session(root, {
+    "nvim",
+    "--headless",
+    "-c",
+    "lua " .. script:format(parser):gsub("%s*\n%s*", " "),
+    "-c",
+    "qa!",
+  }, "Plugins")
+end
+
+---Download the Mason registry of the install tape before the tape, and reject
+---another registry than the pinned one, or a program that is there already.
+---@param root string
+---@param install Hangar.DemoInstall
+local function prepare_install(root, install)
+  local refresh = "+lua local ok, done = pcall(require('mason-registry').refresh)"
+    .. " if not (ok and done) then vim.cmd.cquit() end"
+  session(root, { "nvim", "--headless", refresh, "+qa" }, "Registry")
+  local path = "home/.local/share/nvim/mason/registries/github/mason-org/"
+    .. "mason-registry/registry.json"
+  local digest = vim.fn.sha256(read(vim.fs.joinpath(root, path)))
+  if digest ~= install.registry then
+    reject("Registry", "registry.json has the SHA-256 " .. digest)
+  end
+
+  local found =
+    session(root, { "bash", "-c", "command -v " .. install.package }, false)
+  if found ~= "" then
+    reject("Tools", install.package .. " is in the session: " .. found)
+  end
+end
+
+---Create the session home: the plugins as packages, the fixture configuration
+---and the fixture project of the tape. Return the fixture project of the clone.
 ---@param root string
 ---@param sha string
+---@param tape Hangar.DemoTape
 ---@return string
-local function prepare(root, sha)
+local function prepare(root, sha, tape)
   local home = vim.fs.joinpath(root, "home")
-  local plugins = checkouts(root)
+  local plugins = checkouts(root, tape)
   local clone = plugins["hangar.nvim"]
   assert(vim.fn.mkdir(vim.fs.dirname(clone), "p") == 1)
   assert(vim.fn.mkdir(vim.fs.joinpath(home, ".config", "nvim"), "p") == 1)
@@ -420,11 +600,13 @@ local function prepare(root, sha)
   if run({ "git", "-C", clone, "rev-parse", "HEAD" }, "Plugins") ~= sha then
     reject("Plugins", "the hangar.nvim checkout is not at " .. sha)
   end
-  for _, name in ipairs(DEPENDENCIES) do
-    fetch_dependency(clone, name, plugins[name])
+  for _, name in ipairs(tape.plugins) do
+    fetch_plugin(clone, name, plugins[name])
   end
 
-  local demo = vim.fs.joinpath(clone, "doc", "assets", "demo", "fixture")
+  local demo = vim.fs.normalize(
+    vim.fs.joinpath(clone, "doc/assets/demo/fixture", tape.fixture)
+  )
   assert(
     uv.fs_copyfile(
       vim.fs.joinpath(demo, "init.lua"),
@@ -434,7 +616,7 @@ local function prepare(root, sha)
   local fixture = vim.fs.joinpath(demo, "project")
   local project = vim.fs.joinpath(home, vim.fs.basename(PROJECT))
   assert(vim.fn.mkdir(project, "p") == 1)
-  for _, name in ipairs(FIXTURE) do
+  for _, name in ipairs(names_in(fixture)) do
     assert(
       uv.fs_copyfile(
         vim.fs.joinpath(fixture, name),
@@ -445,12 +627,12 @@ local function prepare(root, sha)
 
   local found = session(
     root,
-    { "bash", "-c", "command -v " .. table.concat(TOOLS, " ") },
+    { "bash", "-c", "command -v " .. table.concat(tape.tools, " ") },
     false
   )
   local paths = vim.split(found, "\n", { trimempty = true })
   if
-    #paths ~= #TOOLS
+    #paths ~= #tape.tools
     or not vim.iter(paths):all(function(path)
       return vim.startswith(path, "/nix/store/")
     end)
@@ -458,7 +640,7 @@ local function prepare(root, sha)
     reject(
       "Tools",
       "each of "
-        .. table.concat(TOOLS, ", ")
+        .. table.concat(tape.tools, ", ")
         .. " must come from /nix/store: "
         .. found:gsub("\n", ", ")
     )
@@ -467,21 +649,29 @@ local function prepare(root, sha)
   if not vim.startswith(version, NVIM_VERSION .. "\n") then
     reject("Tools", ("the session runs %s"):format(version:match("^[^\n]*")))
   end
+  if tape.parser then
+    prepare_parser(root, tape.parser)
+  end
+  if tape.install then
+    prepare_install(root, tape.install)
+  end
 
   return fixture
 end
 
----Run the tape in VHS. Return its GIF, reduced to its published form.
+---Run one tape in VHS. Return its GIF, reduced to its published form.
 ---@param root string
+---@param tape Hangar.DemoTape
 ---@param fontconfig string
 ---@return string gif
-local function render(root, fontconfig)
-  local frames = vim.fs.joinpath(root, "demo.vhs.gif")
-  local gif = vim.fs.joinpath(root, GIF.name)
-  local path = vim.fs.joinpath(root, "demo.tape")
+local function render(root, tape, fontconfig)
+  local file = tape.name .. ".tape"
+  local frames = vim.fs.joinpath(root, tape.name .. ".vhs.gif")
+  local gif = vim.fs.joinpath(root, tape.name .. ".gif")
+  local path = vim.fs.joinpath(root, file)
   write(
     path,
-    ('Output "%s"\n%s'):format(frames, read(vim.fs.joinpath(DEMO, "demo.tape")))
+    ('Output "%s"\n%s'):format(frames, read(vim.fs.joinpath(DEMO, file)))
   )
   local command = table.concat(
     vim.tbl_map(
@@ -565,7 +755,8 @@ end
 
 ---Accept only the expected commands, each with status 0.
 ---@param status string
-local function check_statuses(status)
+---@param expected string[]
+local function check_statuses(status, expected)
   local ran = {}
   for line in vim.gsplit(status, "\n", { trimempty = true }) do
     local code, command = line:match("^(%d+)\t(.*)$")
@@ -579,7 +770,7 @@ local function check_statuses(status)
     end
   end
 
-  if not vim.deep_equal(ran, COMMANDS) then
+  if not vim.deep_equal(ran, expected) then
     reject(
       "Statuses",
       "the recorded commands differ from the tape: " .. table.concat(ran, "; ")
@@ -587,40 +778,51 @@ local function check_statuses(status)
   end
 end
 
----Reject a story that did not happen. The saved state must hold the server
----and the formatter as disabled, and nothing else.
+---Reject a story that did not happen. The saved state must disable the tools of
+---the tape and nothing else. The install tape saves no state.
 ---@param root string
-local function check_story(root)
-  local path = vim.fs.joinpath(root, "home", STATE)
-  local ok, saved = pcall(function()
-    return vim.json.decode(read(path))
-  end)
-  if not ok or type(saved) ~= "table" then
-    reject("Story", "no saved state in ~/" .. STATE)
+---@param tape Hangar.DemoTape
+local function check_story(root, tape)
+  local expected = {}
+  for category, names in pairs(tape.disabled) do
+    expected[category] = {}
+    for _, name in ipairs(names) do
+      expected[category][name] = false
+    end
   end
 
-  local function empty(key)
-    return saved[key] == nil
-      or (type(saved[key]) == "table" and next(saved[key]) == nil)
+  local path = vim.fs.joinpath(root, "home", STATE)
+  local text = uv.fs_stat(path) and read(path) or "{}"
+  local ok, saved = pcall(vim.json.decode, text)
+  if not ok or type(saved) ~= "table" then
+    reject("Story", "no valid state in ~/" .. STATE)
   end
-  local expected = {
-    lsp = { lua_ls = false },
-    formatter = { stylua = false },
-  }
-  local others =
-    { "dap", "linter", "parser", "formatter_order", "linter_order" }
-  local same = vim.deep_equal(saved.lsp, expected.lsp)
-    and vim.deep_equal(saved.formatter, expected.formatter)
-    and vim.iter(others):all(empty)
-  if not same then
-    reject("Story", "the saved state differs from the story: " .. read(path))
+
+  local found = {}
+  for _, category in ipairs({
+    "lsp",
+    "dap",
+    "linter",
+    "formatter",
+    "parser",
+    "formatter_order",
+    "linter_order",
+  }) do
+    local value = saved[category]
+    if value ~= nil and not vim.deep_equal(value, {}) then
+      found[category] = value
+    end
+  end
+  if not vim.deep_equal(found, expected) then
+    reject("Story", "the saved state differs from the story: " .. text)
   end
 end
 
----Reject the GIF outside its budget. Return its summary.
+---Reject a GIF outside its budget. Return its summary.
 ---@param path string
+---@param tape Hangar.DemoTape
 ---@return string
-local function check_budget(path)
+local function check_budget(path, tape)
   local entries = "stream=width,height:format=duration,size"
   local probe = run({
     "ffprobe",
@@ -637,41 +839,43 @@ local function check_budget(path)
   local bytes = assert(uv.fs_stat(path)).size
   local seconds = tonumber(data.format.duration)
   local summary = ("%s: %dx%d, %d bytes, %.1f s"):format(
-    GIF.name,
+    vim.fs.basename(path),
     width,
     height,
     bytes,
     seconds
   )
-  if width ~= GIF.width or height ~= GIF.height then
-    reject(
-      "Budget",
-      ("%s; expected %dx%d"):format(summary, GIF.width, GIF.height)
-    )
+  if width ~= WIDTH or height ~= HEIGHT then
+    reject("Budget", ("%s; expected %dx%d"):format(summary, WIDTH, HEIGHT))
   end
 
-  if bytes > GIF.bytes or seconds > GIF.seconds then
+  if bytes > BYTES or seconds > tape.seconds then
     reject("Budget", summary .. "; over its budget")
   end
 
   return summary
 end
 
----Record the tape and run the gates. Return the GIF to publish.
+---Record one tape in its own session and run the gates. Return the GIF to
+---publish.
 ---@param root string
 ---@param sha string
+---@param tape Hangar.DemoTape
 ---@param family string the font family of the tape
 ---@return string
-local function record(root, sha, family)
+local function record(root, sha, tape, family)
+  ---@type Hangar.DemoSession
+  local facts = { path = session_path(tape), online = tape.install ~= nil }
+  write(vim.fs.joinpath(root, "session.json"), vim.json.encode(facts))
   local fontconfig = pin_font(root, family)
-  local fixture = prepare(root, sha)
-  require_clean_trees(root, "before the tape")
-  check_project(root, fixture, true)
-  local gif = render(root, fontconfig)
-  require_clean_trees(root, "after the tape")
-  check_project(root, fixture, false)
-  check_statuses(read(vim.fs.joinpath(root, "status")))
-  check_story(root)
+  local fixture = prepare(root, sha, tape)
+  require_clean_trees(root, tape, "before the tape")
+  check_project(root, tape, fixture, true)
+  local gif = render(root, tape, fontconfig)
+  require_clean_trees(root, tape, "after the tape")
+  check_project(root, tape, fixture, false)
+  check_statuses(read(vim.fs.joinpath(root, "status")), tape.commands)
+  check_story(root, tape)
   local text = clean(read(vim.fs.joinpath(root, "transcript")))
   local found =
     identifiers(text, uv.os_get_passwd().username, uv.os_gethostname())
@@ -680,7 +884,7 @@ local function record(root, sha, family)
     reject("Identifiers", ("the transcript holds %d of them"):format(#found))
   end
 
-  print(check_budget(gif))
+  print(check_budget(gif, tape))
   return gif
 end
 
@@ -688,13 +892,29 @@ end
 local function usage(message)
   io.stderr:write(
     message,
-    "\nusage: nvim -l doc/assets/demo/record.lua [--out DIR] [--rehearse]\n"
+    "\nusage: nvim -l doc/assets/demo/record.lua [--out DIR] [--rehearse [--tape NAME]]\n"
   )
   os.exit(2)
 end
 
+---Copy the files of each tape, without its session home, to `out`/<tape>.
+---@param root string
+---@param out string
+local function copy_out(root, out)
+  for tape in vim.fs.dir(root) do
+    local from, to = vim.fs.joinpath(root, tape), vim.fs.joinpath(out, tape)
+    assert(vim.fn.mkdir(to, "p") == 1)
+    for name, kind in vim.fs.dir(from) do
+      if kind == "file" then
+        local target = vim.fs.joinpath(to, name)
+        assert(uv.fs_copyfile(vim.fs.joinpath(from, name), target))
+      end
+    end
+  end
+end
+
 local function main()
-  local out, rehearse = nil, false
+  local out, only, rehearse = nil, nil, false
   local index = 1
   while arg[index] do
     if
@@ -705,6 +925,9 @@ local function main()
       return enter(arg[index + 1], vim.list_slice(arg, index + 3))
     elseif arg[index] == "--out" and arg[index + 1] then
       out = vim.fs.normalize(vim.fn.fnamemodify(arg[index + 1], ":p"))
+      index = index + 1
+    elseif arg[index] == "--tape" and arg[index + 1] then
+      only = arg[index + 1]
       index = index + 1
     elseif arg[index] == "--rehearse" then
       rehearse = true
@@ -717,6 +940,13 @@ local function main()
 
   if rehearse and not out then
     usage("--rehearse needs --out")
+  end
+
+  local tapes = vim.tbl_filter(function(tape)
+    return not only or tape.name == only
+  end, TAPES)
+  if #tapes == 0 or (only and not rehearse) then
+    usage("--tape needs --rehearse and the name of a tape")
   end
 
   local tools = {
@@ -743,13 +973,26 @@ local function main()
       error("the home must be under /home")
     end
 
-    local copy = vim.fs.joinpath(root, "record.lua")
-    assert(uv.fs_copyfile(vim.fs.joinpath(DEMO, "record.lua"), copy))
     local sha = source_commit(rehearse)
-    local family = check_tape()
-    local gif = record(root, sha, family)
+    local gifs = {}
+    for _, tape in ipairs(tapes) do
+      local family = check_tape(tape.name)
+      local work = vim.fs.joinpath(root, tape.name)
+      assert(uv.fs_mkdir(work, 448))
+      assert(
+        uv.fs_copyfile(
+          vim.fs.joinpath(DEMO, "record.lua"),
+          vim.fs.joinpath(work, "record.lua")
+        )
+      )
+      gifs[#gifs + 1] = record(work, sha, tape, family)
+    end
+
     if not rehearse then
-      assert(uv.fs_copyfile(gif, vim.fs.joinpath(ASSETS, GIF.name)))
+      for _, gif in ipairs(gifs) do
+        local target = vim.fs.joinpath(ASSETS, vim.fs.basename(gif))
+        assert(uv.fs_copyfile(gif, target))
+      end
     end
 
     return rehearse and ("Rehearsed commit %s; nothing published"):format(sha)
@@ -761,17 +1004,7 @@ local function main()
       or debug.traceback(failure)
   end)
   if out then
-    assert(vim.fn.mkdir(out, "p") == 1)
-    for name, kind in vim.fs.dir(root) do
-      if kind == "file" then
-        assert(
-          uv.fs_copyfile(
-            vim.fs.joinpath(root, name),
-            vim.fs.joinpath(out, name)
-          )
-        )
-      end
-    end
+    copy_out(root, out)
   end
 
   vim.fn.delete(root, "rf")
