@@ -60,27 +60,35 @@ local function report_attach(name)
   end
 
   local autocmd, timer
+  local done = false
+  ---@return boolean first false when another event already ended the wait
   local function cancel()
+    -- The timer can expire in the same event loop turn as `LspAttach`.
+    if done then
+      return false
+    end
+    done = true
     pending[name] = nil
     vim.api.nvim_del_autocmd(autocmd)
     if not timer:is_closing() then
       timer:stop()
       timer:close()
     end
+    return true
   end
   autocmd = vim.api.nvim_create_autocmd("LspAttach", {
     desc = "Report that a server enabled in Hangar attached",
     callback = function(args)
       local client = vim.lsp.get_client_by_id(args.data.client_id)
-      if client and client.name == name then
-        cancel()
+      if client and client.name == name and cancel() then
         report(" and attached")
       end
     end,
   })
   timer = vim.defer_fn(function()
-    cancel()
-    report(" — not attached to an open buffer yet")
+    if cancel() then
+      report(" — not attached to an open buffer yet")
+    end
   end, ATTACH_LIMIT)
   pending[name] = cancel
 end
