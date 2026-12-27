@@ -70,6 +70,10 @@ local function redraw(view)
   popup:update_layout(geometry.details_layout(view))
   vim.api.nvim_win_set_option(popup.winid, "wrap", true)
   vim.api.nvim_win_set_option(popup.winid, "linebreak", true)
+  -- Wrapped rows keep the padding of their line. By default, `breakindent`
+  -- drops the indent when fewer than 20 text columns remain.
+  vim.api.nvim_win_set_option(popup.winid, "breakindent", true)
+  vim.api.nvim_win_set_option(popup.winid, "breakindentopt", "min:1")
   write_lines(view, popup)
 end
 

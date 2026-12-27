@@ -697,6 +697,46 @@ describe("Hangar Nui sessions", function()
     end
   )
 
+  it("keeps the left padding on a wrapped details row", function()
+    local manager = package.loaded["hangar.manager"]
+    local snapshot = manager.snapshot
+    manager.snapshot = function(opts)
+      local result = snapshot(opts)
+      result.tools, result.groups, result.summary = {}, {}, { total = 0 }
+      return result
+    end
+    -- A consumer's window defaults must not remove the padding.
+    vim.o.breakindentopt = "min:40"
+    require("hangar.config").get().ui.details.width = 20
+    vim.o.columns, vim.o.lines = 160, 45
+    tool.open()
+
+    local buffer = buffer_for("HangarDetails")
+    local window = vim.fn.bufwinid(buffer)
+    local width = vim.api.nvim_win_get_width(window)
+    local wrapped
+    for index, line in ipairs(vim.api.nvim_buf_get_lines(buffer, 0, -1, false)) do
+      if vim.api.nvim_strwidth(line) > width then
+        wrapped = { row = index, padding = line:match("^ *") }
+        break
+      end
+    end
+    assert.is_not_nil(wrapped, "no details line wraps")
+    assert.is_true(#wrapped.padding > 0)
+
+    -- The first redraw draws the floats, and only then moves them.
+    vim.cmd.redraw()
+    vim.cmd.redraw()
+    local first = vim.fn.screenpos(window, wrapped.row, 1)
+    local cells = {}
+    for column = first.col, first.col + width - 1 do
+      table.insert(cells, vim.fn.screenstring(first.row + 1, column))
+    end
+    local second = table.concat(cells)
+    assert.is_not_nil(second:find("%S"), "the second row is empty")
+    assert.equals(wrapped.padding, second:match("^ *"))
+  end)
+
   it("colors each status icon by state and keeps theme overrides", function()
     local manager = package.loaded["hangar.manager"]
     local function entry(name, enabled, health)
