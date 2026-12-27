@@ -166,18 +166,31 @@ function M.after_install(name, meta)
   vim.lsp.enable(runtime_name)
 end
 
----Report `no binary` when the configured command is not executable. Neovim
----then refuses to start the server, so it never attaches.
----@param name string
----@return boolean
-local function missing_executable(name)
+---The program of a table command. A function command and a plugin client name
+---none.
+---@param opts Hangar.StatusOpts
+---@return string?
+function M.command(opts)
+  if opts.meta.plugin then
+    return nil
+  end
+
   local ok, config = pcall(function()
-    return vim.lsp.config[name]
+    return vim.lsp.config[opts.meta.runtime_name or opts.name]
   end)
   local cmd = ok and type(config) == "table" and config.cmd
-  return type(cmd) == "table"
-    and type(cmd[1]) == "string"
-    and vim.fn.executable(cmd[1]) == 0
+  if type(cmd) == "table" and type(cmd[1]) == "string" then
+    return cmd[1]
+  end
+end
+
+---Report `no binary` when the configured command is not executable. Neovim
+---then refuses to start the server, so it never attaches.
+---@param opts Hangar.StatusOpts
+---@return boolean
+local function missing_executable(opts)
+  local program = M.command(opts)
+  return program ~= nil and vim.fn.executable(program) == 0
 end
 
 ---A plugin client has no `vim.lsp.config` entry, so its status counts clients.
@@ -192,7 +205,7 @@ function M.entry_status(opts)
   local clients = vim.lsp.get_clients({ name = name })
   if #clients > 0 then
     return "running " .. #clients, "DiagnosticOk"
-  elseif not opts.meta.plugin and missing_executable(name) then
+  elseif missing_executable(opts) then
     return "no binary", "DiagnosticWarn"
   else
     return "idle", "DiagnosticWarn"

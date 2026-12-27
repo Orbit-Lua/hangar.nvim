@@ -40,6 +40,22 @@ local function count_configurations(dap, name)
   return count
 end
 
+---The program of a table adapter. A function adapter builds its command at
+---session start, so it names none here.
+---@param opts Hangar.StatusOpts
+---@return string?
+function M.command(opts)
+  local ok, dap = pcall(require, "dap")
+  local adapters = ok and type(dap) == "table" and dap.adapters
+  local adapter = type(adapters) == "table" and adapters[opts.name]
+  if type(adapter) ~= "table" then
+    return nil
+  end
+
+  local executable = adapter.type == "server" and adapter.executable or adapter
+  return executable.command
+end
+
 ---@param opts Hangar.StatusOpts
 ---@return string?, string?
 function M.entry_status(opts)

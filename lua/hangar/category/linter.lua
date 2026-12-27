@@ -7,13 +7,23 @@ local M = require("hangar.category.list").new({
 local config = require("hangar.config")
 local health = require("hangar.health")
 
-local function executable_status(name)
-  local lint_ok, lint = pcall(require, "lint")
-  if not lint_ok or type(lint.linters) ~= "table" then
-    return nil, nil
+---@param name string
+---@return any linter table or factory of nvim-lint
+local function definition(name)
+  local ok, lint = pcall(require, "lint")
+  if ok and type(lint.linters) == "table" then
+    return lint.linters[name]
   end
+end
 
-  local linter = lint.linters[name]
+---@param opts Hangar.StatusOpts
+---@return string?
+function M.command(opts)
+  return (health.resolve_cmd(definition(opts.meta.runtime_name or opts.name)))
+end
+
+local function executable_status(name)
+  local linter = definition(name)
   if not linter then
     return nil, nil
   end

@@ -8,9 +8,14 @@ local function command_not_found(message)
   return type(message) == "string" and message:match("^Command '.+' not found$")
 end
 
-local function executable_status(conform, name, bufnr)
+---Conform's own view of a formatter. Its command can depend on the buffer.
+---@param conform table
+---@param name string
+---@param bufnr integer?
+---@return table?
+local function formatter_info(conform, name, bufnr)
   if type(conform.get_formatter_info) ~= "function" then
-    return nil, nil
+    return nil
   end
 
   local function inspect()
@@ -22,14 +27,31 @@ local function executable_status(conform, name, bufnr)
   else
     ok, info = pcall(inspect)
   end
-  if not ok or type(info) ~= "table" then
-    return nil, nil
-  end
 
-  if info.available == false and command_not_found(info.available_msg) then
+  return ok and type(info) == "table" and info or nil
+end
+
+local function executable_status(conform, name, bufnr)
+  local info = formatter_info(conform, name, bufnr)
+  if
+    info
+    and info.available == false
+    and command_not_found(info.available_msg)
+  then
     return "no binary", "DiagnosticError"
   end
+
   return nil, nil
+end
+
+---@param opts Hangar.StatusOpts
+---@return string?
+function M.command(opts)
+  local ok, conform = pcall(require, "conform")
+  local info = ok
+    and formatter_info(conform, opts.meta.runtime_name or opts.name, opts.bufnr)
+
+  return info and info.command or nil
 end
 
 ---@param opts Hangar.StatusOpts

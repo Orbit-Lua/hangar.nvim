@@ -5,6 +5,7 @@ local order = require("hangar.order")
 local mason = require("hangar.mason")
 local state_mod = require("hangar.state")
 local category_handlers = require("hangar.category")
+local health = require("hangar.health")
 
 ---@param meta Hangar.Definition
 ---@param ft string?
@@ -48,11 +49,11 @@ local function runtime_label(value)
 end
 
 ---@param category Hangar.Category
----@param name string
----@param meta Hangar.Definition
+---@param opts Hangar.StatusOpts
 ---@return string installation
 ---@return string? install_error
-local function installation_status(category, name, meta)
+local function installation_status(category, opts)
+  local name, meta = opts.name, opts.meta
   local managed = meta.mason or category == "package"
   local installed, install_error, broken
   if category == "parser" then
@@ -72,7 +73,8 @@ local function installation_status(category, name, meta)
   elseif installed == true then
     return "installed"
   elseif installed == false then
-    return "missing"
+    local command = category_handlers[category].command
+    return command and health.on_path(command(opts)) and "path" or "missing"
   elseif category ~= "parser" and not managed then
     return "external"
   end
@@ -104,6 +106,16 @@ local function runtime_status(handler, opts)
   return runtime, text, highlight or "DiagnosticWarn"
 end
 
+---Tell whether the runtime of a tool from `PATH` has nothing to add: no live
+---client, no findings and no problem.
+local function quiet(status)
+  return status.runtime == "idle"
+    or (
+      status.severity == "DiagnosticOk"
+      and not status.runtime:find("^running")
+    )
+end
+
 ---Pick the primary label. Installation and saved state rank above runtime.
 ---@return string label
 ---@return string severity
@@ -123,8 +135,8 @@ local function primary_label(handler, opts, status)
     status.installation == "missing"
     and not (status.category == "lsp" and status.runtime:find("^running"))
   then
-    -- A live client proves that the server runs from outside Mason, such as
-    -- from PATH. Idle proves nothing: a function command is never checked.
+    -- Only a live client proves a server that names no program of its own:
+    -- a function command, or an interpreter with a script.
     return "Not installed", "DiagnosticWarn"
   elseif status.installation == "broken" then
     return "Broken install", "DiagnosticWarn"
@@ -136,6 +148,8 @@ local function primary_label(handler, opts, status)
     return "Installed", "Comment"
   elseif status.runtime == "disabled" then
     return "Not active", "DiagnosticWarn"
+  elseif status.installation == "path" and quiet(status) then
+    return "Available from PATH", "DiagnosticOk"
   elseif status.runtime == "idle" then
     return status.label, "Comment"
   end
@@ -159,9 +173,8 @@ function M.health_status(category, name, meta, filetype, bufnr)
     or (meta.mason and "Mason")
     or meta.source
     or "External"
-  local installation, install_error = installation_status(category, name, meta)
-
   local opts = { name = name, meta = meta, filetype = filetype, bufnr = bufnr }
+  local installation, install_error = installation_status(category, opts)
   local runtime, runtime_text, runtime_severity = runtime_status(handler, opts)
   local label, severity = primary_label(handler, opts, {
     category = category,

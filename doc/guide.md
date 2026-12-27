@@ -77,7 +77,7 @@ Setup and `update_ui()` reject conflicting mappings before they replace accepted
 
 `i` installs a Mason package or parser without enabling a disabled runtime tool. After an install, an enabled LSP server attaches to open buffers. Dependency packages support installation only.
 
-Space toggles an LSP, DAP, formatter, linter or parser. Installed and externally managed tools update saved intent and runtime immediately. With `ui.missing_package_policy = "auto"`, a missing Mason package installs first. The tool is enabled only after success. Concurrent requests share one installation. A newer toggle supersedes pending intent. Older completion cannot restore superseded enablement. A failure keeps the enablement.
+Space toggles an LSP, DAP, formatter, linter or parser. Installed and externally managed tools update saved intent and runtime immediately. With `ui.missing_package_policy = "auto"`, a missing Mason package installs first. The tool is enabled only after success. This applies also to a tool that is available from `PATH`. Concurrent requests share one installation. A newer toggle supersedes pending intent. Older completion cannot restore superseded enablement. A failure keeps the enablement.
 
 With `ui.missing_package_policy = "manual"`, a missing package is not installed and the tool stays disabled. An unknown package or an unavailable Mason registry reports a failure. Tools outside Mason need setup outside Mason. Leave out the `mason` field of such a tool, or set `source = "external"`.
 
@@ -89,7 +89,8 @@ Operations persist intent before runtime changes. A backend failure stays in det
 | --- | --- |
 | `Disabled` | Global saved enablement is off |
 | `Installing…` | Mason installation is running |
-| `Not installed` | Required package or parser is absent. An LSP server with a live client shows its runtime status instead, because it runs from outside Mason. Details keep `Installation: Not installed`. |
+| `Not installed` | Required package or parser is absent, and nothing proves that the tool is on `PATH`. An LSP server with a live client shows its runtime status instead. Details keep `Installation: Not installed`. |
+| `Available from PATH` | Mason did not install the tool, but its command is on `PATH`. A live client, findings or a runtime problem show instead. Details keep `Installation: Available from PATH`. |
 | `Broken install` | The Mason package directory has no receipt; install it again |
 | `Unknown` | Registry or backend availability cannot be confirmed |
 | `Not configured` / `Partly configured` | Runtime wiring is missing for part or all of the selected scope |
@@ -100,6 +101,12 @@ Operations persist intent before runtime changes. A backend failure stays in det
 | `Configured`, `Registered…`, `Running…`, `Idle` | Category-specific runtime health |
 | `Diagnostics: …` | Findings in source code |
 | `Failed` | An operation or a linter run failed |
+
+Some commands prove nothing, so their tool can show `Not installed` although it works:
+
+- A function as the `cmd` of an LSP server or as a DAP adapter. hangar does not call it.
+- An interpreter or a launcher, such as `node`, `python` or `dotnet`. Its script can be absent.
+- A path to an executable outside `PATH`.
 
 Each status icon has its own highlight group:
 

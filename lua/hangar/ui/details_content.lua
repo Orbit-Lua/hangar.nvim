@@ -12,6 +12,7 @@ local M = {}
 local installation_labels = {
   installed = "Installed",
   missing = "Not installed",
+  path = "Available from PATH",
   broken = "Broken install",
   installing = "Installing…",
   external = "Externally managed",
