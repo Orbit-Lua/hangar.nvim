@@ -1,22 +1,33 @@
 set shell := ["sh", "-cu"]
 set windows-shell := ["cmd.exe", "/d", "/c"]
 
-lua_paths := "lua tests scripts doc/assets/demo/record.lua"
+lua_paths := "lua tests scripts doc/assets/demo/record.lua doc/assets/demo/fixture/init.lua"
+format_paths := lua_paths + " .luacheckrc doc/assets/demo/fixture/project"
 
 # Check formatting, lint, generated help, and run the core and integration specs
 all: fmt-check lint doc-check test-core test-integration
 
 # Rewrite Lua formatting
 fmt:
-    stylua {{ lua_paths }} --config-path=.stylua.toml
+    stylua {{ format_paths }} --config-path=.stylua.toml
 
 # Check formatting without rewriting
 fmt-check:
-    stylua --check {{ lua_paths }} --config-path=.stylua.toml
+    stylua --check {{ format_paths }} --config-path=.stylua.toml
 
 # Run Luacheck
 lint:
     luacheck {{ lua_paths }}
+
+# Check the files that are not Lua, with tools that Nix pins
+[unix]
+check-files:
+    scripts/check-files.sh
+
+# Format the files that are not Lua
+[unix]
+fmt-files:
+    scripts/check-files.sh --fix
 
 # Run one spec
 test-spec spec:

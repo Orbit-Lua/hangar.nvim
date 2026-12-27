@@ -1,0 +1,3 @@
+[global]
+# One paragraph or list item stays on one line.
+disable = ["MD013"]

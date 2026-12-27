@@ -96,3 +96,20 @@ jobs:
 
       - name: Check Lua and run all specs
         run: just all
+
+  check_files:
+    name: Check the files that are not Lua
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
+
+      # The script pins its own just, so this job installs none.
+      - name: Check Markdown, YAML, TOML, JSON, shell and the justfile
+        run: scripts/check-files.sh

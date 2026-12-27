@@ -1,0 +1,4 @@
+# Keep the blank lines between blocks. yamlfmt deletes them by default.
+formatter:
+  type: basic
+  retain_line_breaks_single: true

@@ -16,3 +16,8 @@ indent_size = 2
 [justfile]
 indent_style = space
 indent_size = 4
+
+# shfmt reads these keys.
+[*.sh]
+shell_variant = bash
+switch_case_indent = true

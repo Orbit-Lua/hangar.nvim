@@ -1,0 +1,11 @@
+extends: default
+
+rules:
+  # yamlfmt owns the layout.
+  document-start: disable
+  line-length: disable
+  comments:
+    min-spaces-from-content: 1
+  truthy:
+    # "on" is a key of GitHub Actions.
+    check-keys: false
