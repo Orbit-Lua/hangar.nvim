@@ -7,6 +7,22 @@ local M = require("hangar.category.list").new({
 local config = require("hangar.config")
 local health = require("hangar.health")
 
+local apply_lists = M.apply_runtime
+
+---Change the lists of nvim-lint, and clear the diagnostics of a disabled linter.
+---@param opts Hangar.ApplyRuntimeOpts
+---@return boolean?, string?
+function M.apply_runtime(opts)
+  local ok, err = apply_lists(opts)
+  if ok ~= false and not opts.is_enabled then
+    require("hangar.integrations.lint").clear(
+      opts.meta.runtime_name or opts.name
+    )
+  end
+
+  return ok, err
+end
+
 ---@param name string
 ---@return any linter table or factory of nvim-lint
 local function definition(name)

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- A disabled linter no longer leaves its diagnostics in the buffers. hangar also clears the result of a run that ends after the disable.
+- A disabled parser stops its highlighting also in a buffer whose filetype has another language.
+
 ## [0.6.1] - 2026-12-27
 
 ### Fixed
