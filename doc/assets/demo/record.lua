@@ -47,7 +47,7 @@ local TAPES = {
   {
     name = "tools",
     fixture = "tools",
-    commands = { "nvim greet.lua", "nvim greet.lua" },
+    commands = { "nvim greet.lua" },
     seconds = 30,
     tools = { "nvim", "luacheck" },
     plugins = { "nui.nvim", "nvim-lint", "nvim-treesitter" },

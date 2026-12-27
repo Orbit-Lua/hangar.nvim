@@ -1,6 +1,7 @@
-# The tools GIF: Hangar turns off a linter and a Tree-sitter parser. After a
-# restart, the buffer has no warning, and its colors come from the syntax file. Run it through record.lua, which
-# supplies the output and the session that the hidden line enters.
+# The tools GIF: Hangar turns off a linter and a Tree-sitter parser. The
+# warning goes away at once, and the colors then come from the syntax file. Run it
+# through record.lua, which supplies the output and the session that the hidden
+# line enters.
 # Each Wait+Screen names text that only its beat shows. A beat that fails ends
 # the tape with an error, and the recorder publishes nothing.
 
@@ -51,19 +52,11 @@ Space
 Wait+Screen /lua\s+Off\s+Disabled/
 Sleep 2s
 
-# Beat 4: restart. A linter that ran would show its warning within the sleep, so
-# the wait for the clean line comes after it.
+# Beat 4: close the view. The pattern matches only a line without a warning.
 Type "q"
-Sleep 1500ms
-Type ":q"
-Enter
-Wait
-Type "nvim greet.lua"
-Enter
-Wait+Screen /local function greet/
-Sleep 2s
+Sleep 400ms
 Wait+Screen /(?m)prnt\(greet\("hangar"\)\)\s*$/
-Sleep 2s
+Sleep 3s
 
 Hide
 Type ":qa!"
