@@ -44,7 +44,7 @@ The view lists the tools that your configuration registers. Space turns the sele
 
 ![Hangar installs the missing StyLua with Mason, and conform.nvim then formats the buffer](doc/assets/install.gif)
 
-![Hangar turns off the Luacheck linter and the Lua parser; after a restart, the buffer has no warning, and its colors come from the syntax file](doc/assets/tools.gif)
+![Hangar turns off the Luacheck linter and the Lua parser; the warning goes away at once, and the colors then come from the syntax file](doc/assets/tools.gif)
 
 | Key | Action |
 | --- | --- |
