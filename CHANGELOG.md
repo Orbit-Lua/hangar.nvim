@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
 ### Added
 
 - A tool that Mason did not install shows `Available from PATH` without a warning when its command is on `PATH`. This covers LSP servers before their first buffer, formatters, linters and debug adapters. A command that proves nothing still shows `Not installed`, such as a function or an interpreter.

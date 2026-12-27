@@ -24,7 +24,7 @@ With [lazy.nvim](https://github.com/folke/lazy.nvim):
 ```lua
 {
   "Orbit-Lua/hangar.nvim",
-  version = "^0.5",
+  version = "^0.6",
   lazy = false,
   dependencies = { "MunifTanjim/nui.nvim" },
   opts = {},
